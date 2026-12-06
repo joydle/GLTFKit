@@ -1,0 +1,5 @@
+meshoptimizer 0.25: the decoder sources only (vertexcodec.cpp, indexcodec.cpp,
+vertexfilter.cpp, meshoptimizer.h), unmodified.
+
+Copyright (c) 2016-2025 Arseny Kapoulkine. MIT License: see LICENSE beside this file.
+Upstream: https://github.com/zeux/meshoptimizer

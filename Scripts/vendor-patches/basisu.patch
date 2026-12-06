@@ -1,0 +1,24 @@
+--- a/transcoder/basisu_containers.h
++++ b/transcoder/basisu_containers.h
+@@ -188,7 +188,7 @@
+ 
+ #define BASISU_IS_SCALAR_TYPE(T) (scalar_type<T>::cFlag)
+ 
+-#if defined(__GNUC__) && __GNUC__<5
++#if !defined(BASISU_HAVE_STD_TRIVIALLY_COPYABLE) && defined(__GNUC__) && __GNUC__<5
+    #define BASISU_IS_TRIVIALLY_COPYABLE(...) __has_trivial_copy(__VA_ARGS__)
+ #else
+    #define BASISU_IS_TRIVIALLY_COPYABLE(...) std::is_trivially_copyable<__VA_ARGS__>::value
+--- a/transcoder/basisu_transcoder_internal.h
++++ b/transcoder/basisu_transcoder_internal.h
+@@ -264,8 +264,8 @@
+ 		}
+ 
+ 		const basisu::uint8_vec &get_code_sizes() const { return m_code_sizes; }
+-		const basisu::int_vec get_lookup() const { return m_lookup; }
+-		const basisu::int16_vec get_tree() const { return m_tree; }
++		const basisu::int_vec &get_lookup() const { return m_lookup; }
++		const basisu::int16_vec &get_tree() const { return m_tree; }
+ 
+ 		bool is_valid() const { return m_code_sizes.size() > 0; }
+ 
