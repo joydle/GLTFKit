@@ -1,0 +1,783 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GLTFKit — compressed glTF in SceneKit</title>
+<meta name="description" content="GLTFKit loads glTF and GLB models into SceneKit on iOS and macOS, compressed files included: native Draco, meshopt and KTX2/Basis decoding, skins and animation, and a SwiftUI model viewer.">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0e0f11" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#edeef1" media="(prefers-color-scheme: light)">
+<link rel="canonical" href="https://joydle.github.io/GLTFKit/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<script>try{var t=localStorage.getItem('gltfkit.stage');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-stage',t)}catch(e){}</script>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="GLTFKit">
+<meta property="og:title" content="GLTFKit">
+<meta property="og:description" content="Compressed glTF and GLB in SceneKit: Draco, meshopt and KTX2 decoded natively, with skins, animation and a SwiftUI viewer.">
+<meta property="og:url" content="https://joydle.github.io/GLTFKit/">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* The page is the viewer's stage: ModelViewerStyle.dark and .light, to the colour. */
+:root{
+  --ground:#0e0f11; --mid:#1f2024; --glow:#383a42; --grid:#33363b;
+  --bg:#0e0f11; --panel:#151619; --raise:#1b1c20; --rule:#26282d; --rule2:#383b42;
+  --ink:#ecebe8; --ink2:#c3c2bf; --muted:#8d8c89;
+  --orange:#ff9238; --cyan:#3fc6dc; --gold:#e3b54c;
+  --c-none:#8d9099; --c-draco:#e2a6b3; --c-meshopt:#a8c3de; --c-webp:#e0cf93; --c-ktx2:#b8afd8; --c-quant:#a3cbb8;
+  --x:#e5484d; --y:#46a758; --z:#3e8ae0;
+  --tk-k:#e2a6b3; --tk-t:#a8c3de; --tk-s:#a3cbb8; --tk-c:#6f727a; --tk-f:#e0cf93; --tk-n:#b8afd8;
+  --wrap:min(1240px,100%); --gut:clamp(16px,4vw,40px);
+  --sans:"Geist",ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"Geist Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:light){:root:not([data-stage="dark"]){
+  --ground:#dbdee3; --mid:#edeef1; --glow:#ffffff; --grid:#bdbfc7;
+  --bg:#edeef1; --panel:#e4e6ea; --raise:#f7f7f9; --rule:#d3d5da; --rule2:#babdc4;
+  --ink:#141518; --ink2:#3d3f45; --muted:#686b72;
+  --orange:#c75f0a; --cyan:#0b7f92; --gold:#8a6511;
+  --c-none:#6b6e76; --c-draco:#a8475f; --c-meshopt:#3b6690; --c-webp:#7a6316; --c-ktx2:#5d4f9a; --c-quant:#2f6a55;
+  --tk-k:#a8475f; --tk-t:#3b6690; --tk-s:#2f6a55; --tk-c:#7d8088; --tk-f:#7a5212; --tk-n:#5d4f9a;
+}}
+:root[data-stage="light"]{
+  --ground:#dbdee3; --mid:#edeef1; --glow:#ffffff; --grid:#bdbfc7;
+  --bg:#edeef1; --panel:#e4e6ea; --raise:#f7f7f9; --rule:#d3d5da; --rule2:#babdc4;
+  --ink:#141518; --ink2:#3d3f45; --muted:#686b72;
+  --orange:#c75f0a; --cyan:#0b7f92; --gold:#8a6511;
+  --c-none:#6b6e76; --c-draco:#a8475f; --c-meshopt:#3b6690; --c-webp:#7a6316; --c-ktx2:#5d4f9a; --c-quant:#2f6a55;
+  --tk-k:#a8475f; --tk-t:#3b6690; --tk-s:#2f6a55; --tk-c:#7d8088; --tk-f:#7a5212; --tk-n:#5d4f9a;
+  color-scheme:light;
+}
+:root[data-stage="dark"]{color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:72px;background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16.5px/1.6 var(--sans);-webkit-font-smoothing:antialiased;transition:background .4s,color .4s}
+a{color:inherit;text-decoration-color:var(--rule2);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{text-decoration-color:currentColor}
+:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:4px}
+code,pre{font-family:var(--mono)}
+p code,li code,td code,dd code{font-size:.86em;padding:.08em .35em;background:var(--raise);border:1px solid var(--rule);border-radius:5px;overflow-wrap:anywhere}
+.wrap{max-width:var(--wrap);margin:0 auto;padding:0 var(--gut)}
+.skip{position:absolute;left:-9999px;top:8px;background:var(--ink);color:var(--bg);padding:8px 12px;z-index:20}
+.skip:focus{left:8px}
+.label{font:500 11.5px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+
+/* nav */
+.nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--rule)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:60px;gap:16px}
+.brand{display:flex;align-items:center;gap:10px;min-height:44px;text-decoration:none;font-weight:600;font-size:16px;letter-spacing:-.01em}
+.brand img{width:28px;height:28px}
+.brand small{font:400 12px/1 var(--mono);color:var(--muted);padding:3px 6px;border:1px solid var(--rule);border-radius:5px}
+.nav ul{display:flex;align-items:center;gap:2px;list-style:none;margin:0;padding:0}
+.nav li a{display:inline-flex;align-items:center;min-height:44px;padding:0 11px;font-size:14.5px;color:var(--ink2);text-decoration:none;border-radius:8px}
+.nav li a:hover{color:var(--ink);background:var(--raise)}
+@media (max-width:760px){.nav .hide-s{display:none}}
+
+/* stage switch: the same two styles the viewer ships */
+.switch{display:inline-flex;align-items:center;gap:2px;padding:3px;margin-left:6px;border:1px solid var(--rule);border-radius:999px;background:var(--panel)}
+.switch button{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:500 12.5px/1 var(--sans);cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--raise);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.switch svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+@media (max-width:480px){.switch .t{display:none}}
+
+/* hero: the stage glow behind the type */
+.hero{position:relative;overflow:hidden;padding:clamp(56px,8vw,112px) 0 0}
+.hero::before{content:"";position:absolute;inset:-10% -20% auto;height:900px;background:radial-gradient(ellipse 50% 46% at 50% 38%,var(--glow),transparent 72%);opacity:.55;pointer-events:none}
+.hero::after{content:"";position:absolute;left:0;right:0;top:420px;height:600px;background:
+  linear-gradient(var(--bg),transparent 30%,transparent 70%,var(--bg)),
+  repeating-linear-gradient(90deg,var(--grid) 0 1px,transparent 1px 64px),
+  repeating-linear-gradient(0deg,var(--grid) 0 1px,transparent 1px 64px);
+  transform:perspective(600px) rotateX(62deg);transform-origin:50% 0;opacity:.5;pointer-events:none;
+  -webkit-mask-image:radial-gradient(ellipse 60% 70% at 50% 0,#000 20%,transparent 75%);mask-image:radial-gradient(ellipse 60% 70% at 50% 0,#000 20%,transparent 75%)}
+.hero .wrap{position:relative;z-index:1}
+.hero-copy{text-align:center;max-width:860px;margin:0 auto}
+.eyebrow{display:inline-flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:0 0 26px}
+.chip{display:inline-flex;align-items:center;gap:7px;font:500 12px/1 var(--mono);padding:7px 10px;border:1px solid var(--rule);border-radius:999px;background:color-mix(in srgb,var(--raise) 70%,transparent);color:var(--ink2)}
+.chip i{width:7px;height:7px;border-radius:2px;flex:none}
+.hero h1{margin:0;font-weight:600;font-size:clamp(42px,7vw,92px);line-height:.98;letter-spacing:-.045em}
+.hero h1 span{background:linear-gradient(100deg,var(--orange),var(--gold) 45%,var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{margin:26px auto 0;max-width:38em;font-size:clamp(17px,1.5vw,20px);line-height:1.55;color:var(--ink2)}
+.actions{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:32px 0 0}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:10px;font-weight:500;font-size:15px;text-decoration:none;border:1px solid var(--rule2);color:var(--ink)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:hover{text-decoration:none;filter:brightness(1.08)}
+.btn svg{width:16px;height:16px;fill:currentColor}
+
+/* the window: a copy of the demo app's, running in the browser */
+.win{position:relative;margin:clamp(48px,6vw,80px) auto 0;border:1px solid var(--rule2);border-radius:16px;background:var(--panel);overflow:hidden;
+  box-shadow:0 1px 0 rgba(255,255,255,.04) inset,0 40px 80px -30px rgba(0,0,0,.55),0 0 0 1px rgba(0,0,0,.25)}
+.win-bar{display:flex;align-items:center;gap:14px;height:46px;padding:0 14px;border-bottom:1px solid var(--rule);background:var(--raise)}
+.dots{display:flex;gap:7px}
+.dots i{width:11px;height:11px;border-radius:50%;background:var(--rule2)}
+.win-title{min-width:0;line-height:1.15}
+.win-title b{display:block;font-size:13px;font-weight:600}
+.win-title span{font:400 11.5px/1 var(--mono);color:var(--muted)}
+.win-bar .r{margin-left:auto;font:400 11.5px/1 var(--mono);color:var(--muted);white-space:nowrap}
+.win-body{display:grid;grid-template-columns:240px minmax(0,1fr) 270px;height:clamp(460px,46vw,600px)}
+
+.side{border-right:1px solid var(--rule);overflow:auto;padding:8px}
+.side h3{margin:10px 8px 6px}
+.file{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:9px;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
+.file:hover{background:var(--raise)}
+.file[aria-pressed="true"]{background:color-mix(in srgb,var(--ink) 9%,transparent)}
+.thumb{position:relative;width:34px;height:34px;flex:none;border-radius:8px;background:radial-gradient(circle at 50% 40%,var(--glow),var(--ground) 80%);border:1px solid var(--rule);overflow:hidden}
+.thumb i{position:absolute;left:5px;right:5px;bottom:5px;height:3px;border-radius:2px}
+.thumb .cube{position:absolute;left:7px;top:10px;width:9px;height:9px;border-radius:1.5px;background:conic-gradient(#d86f4b 0 25%,#4d6a9a 0 50%,#e0b04a 0 75%,#5aa093 0)}
+.thumb .ring{position:absolute;left:15px;top:6px;width:10px;height:10px;border-radius:50%;border:2.5px solid #ff9238}
+.thumb .ball{position:absolute;left:21px;top:14px;width:8px;height:8px;border-radius:50%;background:#3fc6dc}
+.thumb .tent{position:absolute;left:14px;top:4px;width:6px;height:24px;border-radius:3px 3px 4px 4px;background:linear-gradient(#7a5ad6,#e06a6a);transform:rotate(8deg)}
+.file .n{display:block;font-size:13.5px;font-weight:500;line-height:1.25}
+.file .s{display:block;font:400 11.5px/1.3 var(--mono);color:var(--muted)}
+.file .s em{font-style:normal;color:var(--c-quant)}
+
+.view{position:relative;min-width:0;background:radial-gradient(ellipse 70% 60% at 50% 42%,var(--glow),var(--mid) 45%,var(--ground) 85%);transition:background .4s}
+.view canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+.view canvas:active{cursor:grabbing}
+.v-msg{position:absolute;left:14px;top:12px;font:400 11.5px/1 var(--mono);color:var(--muted);pointer-events:none}
+.v-load{position:absolute;left:0;right:0;top:0;height:2px}
+.v-load i{display:block;height:100%;width:0;background:var(--cyan);transition:width .15s}
+.v-hint{position:absolute;left:14px;bottom:12px;font:400 11px/1.3 var(--mono);color:var(--muted);pointer-events:none;opacity:.85}
+.v-tools{position:absolute;right:12px;bottom:12px;display:flex;align-items:flex-end;gap:10px}
+.round{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--rule2);background:color-mix(in srgb,var(--raise) 80%,transparent);color:var(--ink2);cursor:pointer;backdrop-filter:blur(8px)}
+.round:hover{color:var(--ink)}
+.round svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}
+.gizmo{width:84px;height:84px;border-radius:50%;background:color-mix(in srgb,var(--raise) 70%,transparent);border:1px solid var(--rule);backdrop-filter:blur(8px)}
+.gizmo svg{display:block;width:100%;height:100%;overflow:visible}
+.gizmo .ax{cursor:pointer}
+.gizmo text{font:700 9px/1 var(--sans);fill:#fff;pointer-events:none}
+
+.insp{border-left:1px solid var(--rule);overflow:auto;padding:12px}
+.card{border:1px solid var(--rule);border-radius:12px;background:var(--raise);overflow:hidden}
+.card+.label{display:block;margin:16px 4px 8px}
+.head{display:flex;align-items:center;gap:10px;padding:10px}
+.head .thumb{width:44px;height:44px}
+.head b{display:block;font-size:14px;font-weight:600}
+.head span{font:400 11.5px/1 var(--mono);color:var(--muted)}
+.rows{margin:0}
+.rows div{display:flex;justify-content:space-between;gap:12px;padding:8px 12px;border-top:1px solid var(--rule);font-size:13px}
+.rows div:first-child{border-top:0}
+.rows dt{color:var(--ink2)}
+.rows dd{margin:0;font:400 12.5px/1.5 var(--mono);color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.rows dd em{font-style:normal;color:var(--c-quant)}
+.ext{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px}
+.ext code{font:400 11px/1.3 var(--mono);padding:3px 6px;border-radius:5px;border:1px solid var(--rule);color:var(--ink2);background:var(--panel)}
+.ext .none{font:400 12px/1.3 var(--mono);color:var(--muted)}
+
+@media (max-width:1060px){.win-body{grid-template-columns:210px minmax(0,1fr)}.insp{display:none}.side{}}
+@media (max-width:720px){
+  .win-body{display:flex;flex-direction:column;height:auto}
+  .side{display:flex;gap:4px;overflow-x:auto;border-right:0;border-bottom:1px solid var(--rule);padding:8px;scrollbar-width:none}
+  .side h3{display:none}
+  .file{flex:none;width:auto;padding:6px 10px 6px 6px}
+  .view{height:min(78vw,420px)}
+  .v-hint{display:none}
+  .gizmo{width:64px;height:64px}
+  .win-bar .r{display:none}
+}
+.note{margin:14px auto 0;max-width:56em;text-align:center;font-size:13.5px;color:var(--muted)}
+
+/* strip of numbers */
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:clamp(56px,7vw,88px);border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+.strip>div{padding:24px clamp(14px,2vw,28px)}
+.strip>div+div{border-left:1px solid var(--rule)}
+.strip .n{font-size:clamp(26px,2.8vw,38px);font-weight:500;letter-spacing:-.03em;line-height:1.05}
+.strip .l{margin-top:8px;font-size:14px;color:var(--muted);line-height:1.45}
+@media (max-width:860px){.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.strip>div:nth-child(3){border-left:0}.strip>div:nth-child(n+3){border-top:1px solid var(--rule)}}
+
+/* sections */
+.sec{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--rule)}
+.hero+.sec{border-top:0}
+.sec-head{max-width:720px;margin:0 0 clamp(32px,4vw,48px)}
+.sec-head .label{display:block;margin-bottom:14px}
+.sec h2{margin:0;font-weight:600;font-size:clamp(30px,3.6vw,46px);line-height:1.05;letter-spacing:-.035em}
+.sec-head p{margin:16px 0 0;font-size:18px;color:var(--ink2);max-width:36em}
+
+/* why: the problem as a two-up */
+.why{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.pane{border:1px solid var(--rule);border-radius:14px;background:var(--panel);padding:22px}
+.pane h3{margin:0 0 14px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.pane h3 .dot{width:8px;height:8px;border-radius:50%}
+.formats{list-style:none;margin:0;padding:0}
+.formats li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--rule);font-size:14.5px}
+.formats li:first-child{border-top:0}
+.formats code{font:400 12.5px/1.3 var(--mono);color:var(--ink2)}
+.v-no{font:500 12px/1 var(--mono);color:var(--x)}
+.v-yes{font:500 12px/1 var(--mono);color:var(--y)}
+@media (max-width:760px){.why{grid-template-columns:1fr}}
+
+/* code */
+.code{border:1px solid var(--rule);border-radius:14px;background:var(--panel);overflow:hidden}
+.tabs{display:flex;gap:2px;padding:6px;border-bottom:1px solid var(--rule);background:var(--raise);overflow-x:auto;scrollbar-width:none}
+.tabs button{flex:none;min-height:36px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:var(--muted);font:500 13.5px/1 var(--sans);cursor:pointer}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected="true"]{background:var(--panel);color:var(--ink);box-shadow:0 0 0 1px var(--rule)}
+.tabs .copy{margin-left:auto}
+pre{margin:0;padding:20px 22px;overflow-x:auto;font-size:13.5px;line-height:1.65;color:var(--ink)}
+pre[hidden]{display:none}
+.k{color:var(--tk-k)} .t{color:var(--tk-t)} .s{color:var(--tk-s)} .c{color:var(--tk-c);font-style:italic} .f{color:var(--tk-f)} .nu{color:var(--tk-n)}
+.code-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:16px;align-items:start}
+.code-aside{border:1px solid var(--rule);border-radius:14px;padding:22px;background:var(--panel)}
+.code-aside h3{margin:0 0 6px;font-size:16px;font-weight:600}
+.code-aside p{margin:0 0 18px;font-size:14.5px;color:var(--ink2)}
+.code-aside p:last-child{margin-bottom:0}
+@media (max-width:900px){.code-grid{grid-template-columns:1fr}}
+
+/* devices */
+.devices{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center}
+.mac img{display:block;width:100%;height:auto;filter:drop-shadow(0 30px 50px rgba(0,0,0,.45))}
+.phones{display:flex;justify-content:center;gap:clamp(10px,1.5vw,18px)}
+.phone{flex:1;max-width:200px;padding:6px;border-radius:30px;background:#0a0a0c;border:1px solid #2c2d31;box-shadow:0 24px 40px -18px rgba(0,0,0,.6)}
+.phone img{display:block;width:100%;height:auto;border-radius:24px}
+.phone:nth-child(2){transform:translateY(28px)}
+.dev-cap{margin:18px 0 0;font-size:14px;color:var(--muted)}
+@media (max-width:900px){.devices{grid-template-columns:1fr}}
+
+/* features */
+.feats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--rule);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.feat{background:var(--bg);padding:24px}
+.feat .ic{width:30px;height:30px;margin-bottom:16px;color:var(--ink2)}
+.feat .ic svg{width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+.feat h3{margin:0 0 6px;font-size:17px;font-weight:600;letter-spacing:-.01em}
+.feat p{margin:0;font-size:14.5px;color:var(--ink2)}
+@media (max-width:900px){.feats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.feats{grid-template-columns:1fr}}
+
+/* support table */
+.tbl{border:1px solid var(--rule);border-radius:14px;overflow:hidden;background:var(--panel)}
+.tbl dl{margin:0}
+.tbl div{display:grid;grid-template-columns:180px minmax(0,1fr);gap:16px;padding:14px 20px;border-top:1px solid var(--rule)}
+.tbl div:first-child{border-top:0}
+.tbl dt{font-weight:600;font-size:14.5px}
+.tbl dd{margin:0;font-size:14.5px;color:var(--ink2)}
+.tbl .not dt{color:var(--muted)}
+.tbl .not dd{color:var(--muted)}
+.cap-t{margin:14px 0 0;font-size:14px;color:var(--muted);max-width:56em}
+@media (max-width:640px){.tbl div{grid-template-columns:1fr;gap:4px}}
+
+/* pipeline with smasher */
+.pipe{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:center;gap:10px}
+.node{border:1px solid var(--rule);border-radius:12px;background:var(--panel);padding:16px;text-align:center;min-width:0}
+.node b{display:block;font:500 14px/1.3 var(--mono)}
+.node span{display:block;margin-top:4px;font-size:13px;color:var(--muted)}
+.node.tool{border-color:var(--rule2);background:var(--raise)}
+.node.tool b{font-family:var(--sans);font-weight:600;font-size:16px}
+.arrow{color:var(--muted);font:400 18px/1 var(--mono)}
+@media (max-width:860px){.pipe{grid-template-columns:1fr}.arrow{transform:rotate(90deg);justify-self:center}}
+
+/* install */
+.install{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+.copy{flex:none;font:500 12px/1 var(--mono);color:var(--muted);background:none;border:1px solid var(--rule);border-radius:6px;padding:7px 9px;cursor:pointer}
+.copy:hover{color:var(--ink);border-color:var(--rule2)}
+.req{list-style:none;margin:0;padding:0}
+.req li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid var(--rule);font-size:14.5px}
+.req li:first-child{border-top:0;padding-top:0}
+.req span{color:var(--muted);font-family:var(--mono);font-size:13px}
+@media (max-width:900px){.install{grid-template-columns:1fr}}
+
+footer{border-top:1px solid var(--rule);padding:36px 0 48px;font-size:14px;color:var(--muted)}
+footer .wrap{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px}
+footer a{color:var(--ink2)}
+
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav class="nav" aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><img src="favicon.svg" alt="" width="28" height="28">GLTFKit <small>1.0</small></a>
+    <ul>
+      <li class="hide-s"><a href="#why">Why</a></li>
+      <li class="hide-s"><a href="#use">Use</a></li>
+      <li class="hide-s"><a href="#supported">Supported</a></li>
+      <li class="hide-s"><a href="#install">Install</a></li>
+      <li><a href="https://github.com/joydle/GLTFKit">GitHub</a></li>
+      <li><div class="switch" role="group" aria-label="Stage">
+        <button type="button" data-stage="dark" aria-pressed="true"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 9.5A5.5 5.5 0 0 1 6.5 3a5.5 5.5 0 1 0 6.5 6.5z"/></svg><span class="t">Dark</span></button>
+        <button type="button" data-stage="light" aria-pressed="false"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/><path d="M8 1.5v1.5M8 13v1.5M1.5 8H3M13 8h1.5M3.4 3.4l1 1M11.6 11.6l1 1M3.4 12.6l1-1M11.6 4.4l1-1"/></svg><span class="t">Light</span></button>
+      </div></li>
+    </ul>
+  </div>
+</nav>
+
+<main id="main">
+<section class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-copy">
+      <p class="eyebrow">
+        <span class="chip"><i style="background:var(--c-draco)"></i>Draco</span>
+        <span class="chip"><i style="background:var(--c-meshopt)"></i>meshopt</span>
+        <span class="chip"><i style="background:var(--c-ktx2)"></i>KTX2 / Basis</span>
+        <span class="chip"><i style="background:var(--c-webp)"></i>WebP</span>
+      </p>
+      <h1>Compressed glTF,<br><span>in SceneKit.</span></h1>
+      <p class="lead">GLTFKit loads GLB models on iPhone, iPad and Mac, including the compressed files SceneKit can't read. One call turns bytes into an <code>SCNScene</code>, with skins and animation. A SwiftUI viewer comes with it.</p>
+      <div class="actions">
+        <a class="btn pri" href="#install">Add the package</a>
+        <a class="btn" href="https://github.com/joydle/GLTFKit"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>Source on GitHub</a>
+      </div>
+    </div>
+
+    <figure class="win" aria-label="A model browser: pick a sample file on the left, turn it on the stage, read what it holds on the right." style="margin-left:auto;margin-right:auto">
+      <div class="win-bar">
+        <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="win-title"><b id="w-name">Draco</b><span id="w-file">shapes.draco.glb</span></div>
+        <span class="r">same files as the README · decoded in your browser</span>
+      </div>
+      <div class="win-body">
+        <div class="side" id="files" role="group" aria-label="Sample files"></div>
+        <div class="view" id="view">
+          <div class="v-load"><i id="v-bar"></i></div>
+          <span class="v-msg" id="v-msg">loading…</span>
+          <span class="v-hint">drag to orbit · scroll or pinch to zoom · double-click to frame</span>
+          <div class="v-tools">
+            <button type="button" class="round" id="v-reset" title="Frame the model again" aria-label="Frame the model again"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="2.4"/><path d="M8 1.5V4M8 12v2.5M1.5 8H4M12 8h2.5"/></svg></button>
+            <div class="gizmo" title="Click an axis to look along it"><svg id="gizmo" viewBox="-42 -42 84 84" role="img" aria-label="Axis gizmo"></svg></div>
+          </div>
+        </div>
+        <aside class="insp" aria-live="polite">
+          <div class="card head"><div class="thumb" id="i-thumb"></div><div><b id="i-name">Draco</b><span id="i-file">shapes.draco.glb</span></div></div>
+          <span class="label">File</span>
+          <div class="card"><dl class="rows">
+            <div><dt>Size</dt><dd id="i-size">–</dd></div>
+            <div><dt>Compression</dt><dd id="i-comp">–</dd></div>
+            <div><dt>Load and decode</dt><dd id="i-time">–</dd></div>
+          </dl><div class="ext" id="i-ext"></div></div>
+          <span class="label">Scene</span>
+          <div class="card"><dl class="rows">
+            <div><dt>Vertices</dt><dd id="i-verts">–</dd></div>
+            <div><dt>Triangles</dt><dd id="i-tris">–</dd></div>
+            <div><dt>Materials</dt><dd id="i-mats">–</dd></div>
+            <div><dt>Textures</dt><dd id="i-tex">–</dd></div>
+            <div><dt>Skinned</dt><dd id="i-skin">–</dd></div>
+            <div><dt>Animation</dt><dd id="i-anim">–</dd></div>
+          </dl></div>
+        </aside>
+      </div>
+    </figure>
+    <p class="note">This page is a web page, so three.js does the decoding here. On iPhone and Mac, GLTFKit reads these same files into SceneKit with Draco, meshoptimizer and Basis compiled into the package. <a href="#devices">See it on device</a>.</p>
+
+    <div class="strip">
+      <div><div class="n">153 → 28 KB</div><div class="l">the sample scene with Draco geometry, and it renders the same</div></div>
+      <div><div class="n">One call</div><div class="l"><code>makeScene(fromGLB:)</code>: bytes in, an <code>SCNScene</code> out, no I/O</div></div>
+      <div><div class="n">No C++ for you</div><div class="l">the decoders sit behind a small C ABI; you write Swift</div></div>
+      <div><div class="n">Swift 6</div><div class="l">strict concurrency, no <code>unsafeFlags</code>, a versioned SwiftPM dependency</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="why" aria-labelledby="why-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">Why</span><h2 id="why-h">Most GLB files on the web are compressed.</h2><p>Draco or meshopt for geometry, KTX2 or WebP for textures. SceneKit and Model I/O read none of these, so the file either fails to load or shows up with no textures.</p></div>
+    <div class="why">
+      <div class="pane"><h3><i class="dot" style="background:var(--x)"></i>SceneKit and Model I/O</h3>
+        <ul class="formats">
+          <li><code>KHR_draco_mesh_compression</code><span class="v-no">fails</span></li>
+          <li><code>EXT_meshopt_compression</code><span class="v-no">fails</span></li>
+          <li><code>KHR_texture_basisu</code><span class="v-no">no textures</span></li>
+          <li><code>EXT_texture_webp</code><span class="v-no">no textures</span></li>
+        </ul>
+      </div>
+      <div class="pane"><h3><i class="dot" style="background:var(--y)"></i>GLTFKit</h3>
+        <ul class="formats">
+          <li><code>KHR_draco_mesh_compression</code><span class="v-yes">Draco 1.5.7</span></li>
+          <li><code>EXT_meshopt_compression</code><span class="v-yes">meshoptimizer 0.25</span></li>
+          <li><code>KHR_texture_basisu</code><span class="v-yes">Basis Universal</span></li>
+          <li><code>EXT_texture_webp</code><span class="v-yes">ImageIO</span></li>
+        </ul>
+      </div>
+    </div>
+    <p class="cap-t">The decoders are vendored as decode-only C and C++ and run in your process. No files are written and nothing goes over the network.</p>
+  </div>
+</section>
+
+<section class="sec" id="use" aria-labelledby="use-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">Use</span><h2 id="use-h">A model on screen in one view.</h2><p>Use <code>ModelViewer</code> when you just want to show a model. Use the loader when you want the <code>SCNScene</code> yourself.</p></div>
+    <div class="code-grid">
+      <div class="code">
+        <div class="tabs" role="tablist" aria-label="Examples">
+          <button type="button" role="tab" aria-selected="true" aria-controls="ex-view" id="t-view">Show a model</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="ex-load" id="t-load">Load a scene</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="ex-frame" id="t-frame">Frame a camera</button>
+          <button type="button" role="tab" aria-selected="false" aria-controls="ex-snap" id="t-snap">Thumbnail</button>
+          <button type="button" class="copy" id="copy-ex">copy</button>
+        </div>
+<pre role="tabpanel" id="ex-view" aria-labelledby="t-view"><code><span class="k">import</span> GLTFViewer
+
+<span class="k">struct</span> <span class="t">RobotView</span>: <span class="t">View</span> {
+    <span class="k">var</span> body: <span class="k">some</span> <span class="t">View</span> {
+        <span class="t">ModelViewer</span>(url: <span class="t">Bundle</span>.main.<span class="f">url</span>(forResource: <span class="s">"robot"</span>, withExtension: <span class="s">"glb"</span>)!)
+    }
+}
+
+<span class="c">// The bytes can come from anywhere.</span>
+<span class="t">ModelViewer</span>(style: .light) {
+    <span class="k">try await</span> <span class="t">URLSession</span>.shared.<span class="f">data</span>(from: modelURL).<span class="nu">0</span>
+}</code></pre>
+<pre role="tabpanel" id="ex-load" aria-labelledby="t-load" hidden><code><span class="k">import</span> GLTFKit
+
+<span class="k">do</span> {
+    <span class="k">let</span> scene = <span class="k">try</span> <span class="t">GLTFSceneLoader</span>.<span class="f">makeScene</span>(fromGLB: data)
+    sceneView.scene = scene
+} <span class="k">catch let</span> error <span class="k">as</span> <span class="t">GLTFError</span> {
+    <span class="f">print</span>(error.userMessage)   <span class="c">// a sentence you can show a person</span>
+}
+
+<span class="c">// Synchronous, no I/O. SceneKit objects aren't Sendable:</span>
+<span class="c">// call it on the actor that presents the scene.</span></code></pre>
+<pre role="tabpanel" id="ex-frame" aria-labelledby="t-frame" hidden><code><span class="c">// Where the scene is drawn: through skins, at the clip's first pose.</span>
+<span class="k">if let</span> (min, max) = <span class="t">SceneBounds</span>.<span class="f">framing</span>(of: scene.rootNode) {
+    <span class="k">let</span> centre = (min + max) / <span class="nu">2</span>
+    <span class="k">let</span> radius = <span class="f">simd_length</span>(max - min) / <span class="nu">2</span>
+    <span class="c">// … place your camera</span>
+}
+
+<span class="c">// Or stage it the way ModelViewer does and get a camera back.</span>
+<span class="k">let</span> camera = <span class="t">ModelStage</span>.<span class="f">stage</span>(scene, style: .dark)</code></pre>
+<pre role="tabpanel" id="ex-snap" aria-labelledby="t-snap" hidden><code><span class="k">import</span> GLTFViewer
+
+<span class="c">// Rendered offscreen with Metal, staged like ModelViewer.</span>
+<span class="c">// `time` advances the clips, so you get a pose, not the bind pose.</span>
+<span class="k">let</span> image: <span class="t">CGImage</span>? = <span class="k">try</span> <span class="t">ModelSnapshot</span>.<span class="f">image</span>(
+    glb: data,
+    size: <span class="t">CGSize</span>(width: <span class="nu">256</span>, height: <span class="nu">256</span>),
+    scale: <span class="nu">2</span>, style: .light, time: <span class="nu">0.5</span>)</code></pre>
+      </div>
+      <div class="code-aside">
+        <h3>ModelViewer</h3>
+        <p>A studio stage, a floor, an orbit camera, an axis gizmo and a reset button, in dark and light styles. Drag to orbit, pinch or scroll to zoom. Double-tap or ⌘0 frames the model again.</p>
+        <h3>Errors you can show</h3>
+        <p>A file the loader can't read shows the reason in place of the model. <code>GLTFError.userMessage</code> is a sentence written for a person, not a stack trace.</p>
+        <h3>Framing that fits</h3>
+        <p><code>SceneBounds</code> measures where the geometry is actually drawn, through the skin matrices. A rig built in centimetres is framed at its real size, not a hundred times too big.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="devices" aria-labelledby="dev-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">On device</span><h2 id="dev-h">The demo app, on iPhone, iPad and Mac.</h2><p><code>Examples/GLTFKitDemo</code> is one SwiftUI app built from shared code. It lists the samples with their sizes and savings, shows each one on the stage, and has an inspector that shows what the file holds and how long it took to decode.</p></div>
+    <div class="devices">
+      <div class="mac"><img src="img/mac-window.webp" width="1376" height="896" loading="lazy" alt="The demo on a Mac: the sample list in the sidebar, the scene on the dark stage with an axis gizmo, and the file's size, decode time, vertices and triangles in the inspector"></div>
+      <div>
+        <div class="phones">
+          <div class="phone"><img src="img/iphone-list.webp" width="630" height="1368" loading="lazy" alt="The demo on iPhone: the samples listed with thumbnails, sizes and savings"></div>
+          <div class="phone"><img src="img/iphone-detail-dark.webp" width="630" height="1368" loading="lazy" alt="The skinned tentacle rig on the dark stage on iPhone"></div>
+        </div>
+      </div>
+    </div>
+    <p class="dev-cap">Screenshots from the demo app running GLTFKit 1.0. These are SceneKit renders, not the browser.</p>
+  </div>
+</section>
+
+<section class="sec" id="features" aria-labelledby="feat-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">What's in it</span><h2 id="feat-h">Three products, one package.</h2></div>
+    <div class="feats">
+      <div class="feat"><div class="ic"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 3 26 9v12l-11 6-11-6V9z"/><path d="M4 9l11 6 11-6M15 15v12"/></svg></div><h3>GLTFKit</h3><p><code>GLTFSceneLoader</code>, <code>SceneBounds</code>, <code>GLTFError</code> and the glTF document types. GLB in, <code>SCNScene</code> out.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="5" width="24" height="18" rx="3"/><path d="M10 27h10M15 23v4"/><circle cx="15" cy="14" r="4"/></svg></div><h3>GLTFViewer</h3><p><code>ModelViewer</code>, <code>ModelSnapshot</code>, <code>ModelStage</code>, <code>ModelSceneView</code> and <code>AxisGizmo</code>, for iOS and macOS.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 30 30" aria-hidden="true"><rect x="4" y="4" width="9" height="9" rx="1.5"/><rect x="17" y="4" width="9" height="9" rx="1.5"/><rect x="4" y="17" width="9" height="9" rx="1.5"/><path d="M17 21.5h9M21.5 17v9"/></svg></div><h3>GLTFCodecs</h3><p>The bare decoders, if those are all you need: <code>DracoDecoder</code>, <code>MeshoptDecoder</code> and <code>BasisTranscoder</code>.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M8 26c0-5 2-7 4-10s3-6 3-11"/><circle cx="15" cy="5" r="1.6"/><circle cx="13" cy="13" r="1.6"/><circle cx="10" cy="20" r="1.6"/><circle cx="8" cy="26" r="1.6"/></svg></div><h3>Skinned and animated</h3><p>Joints, inverse bind matrices and <code>SCNSkinner</code>. Clips play with LINEAR, STEP and CUBICSPLINE interpolation.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="10"/><path d="M15 5c4 3 4 17 0 20M15 5c-4 3-4 17 0 20M5 15h20"/></svg></div><h3>PBR materials</h3><p>Metallic-roughness, plus normal, occlusion and emissive maps, alpha blending, double-sided materials, <code>KHR_texture_transform</code> and emissive strength.</p></div>
+      <div class="feat"><div class="ic"><svg viewBox="0 0 30 30" aria-hidden="true"><path d="M15 4v6M15 20v6M4 15h6M20 15h6"/><circle cx="15" cy="15" r="5"/></svg></div><h3>Fails loudly</h3><p>A file that needs something unsupported throws <code>GLTFError.unsupportedFeature</code>. GLTFKit never renders a file wrong without telling you.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="supported" aria-labelledby="sup-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">Supported glTF</span><h2 id="sup-h">What it reads.</h2></div>
+    <div class="tbl"><dl>
+      <div><dt>Container</dt><dd>Binary GLB (version 2) and embedded <code>data:</code> URIs. External <code>.bin</code> or image files aren't supported.</dd></div>
+      <div><dt>Geometry</dt><dd>Triangles, triangle strips, lines and points; every accessor type and normalized integers; <code>KHR_mesh_quantization</code>.</dd></div>
+      <div><dt>Compression</dt><dd><code>KHR_draco_mesh_compression</code> and <code>EXT_meshopt_compression</code>: attributes, triangles and indices, with octahedral, quaternion and exponential filters and fallback buffers.</dd></div>
+      <div><dt>Textures</dt><dd>PNG, JPEG, <code>EXT_texture_webp</code> and <code>KHR_texture_basisu</code> (KTX2: ETC1S and UASTC, with zstd supercompression); <code>KHR_texture_transform</code>.</dd></div>
+      <div><dt>Materials</dt><dd>Metallic-roughness PBR; normal, occlusion and emissive maps; alpha blending; double-sided; <code>KHR_materials_emissive_strength</code>.</dd></div>
+      <div><dt>Scenes</dt><dd>The node hierarchy, TRS and matrix transforms, and multiple meshes and primitives.</dd></div>
+      <div><dt>Skins</dt><dd>Joints, inverse bind matrices, and up to four influences per vertex.</dd></div>
+      <div><dt>Animation</dt><dd>Translation, rotation and scale channels; LINEAR, STEP and CUBICSPLINE.</dd></div>
+      <div class="not"><dt>Not yet</dt><dd>Morph targets, sparse accessors, line loops and line strips, triangle fans, alpha-mask cutoff, cameras, lights (<code>KHR_lights_punctual</code>), and <code>.gltf</code> with external files.</dd></div>
+    </dl></div>
+  </div>
+</section>
+
+<section class="sec" id="smasher" aria-labelledby="sm-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">Pairs with smasher</span><h2 id="sm-h">smasher makes the files small. GLTFKit opens them.</h2><p><a href="https://joydle.github.io/smasher/">smasher</a> compresses models with Draco or meshopt and textures to KTX2. GLTFKit decodes those same formats, so files coming out of one load straight into the other.</p></div>
+    <div class="pipe" aria-label="source.glb goes into smasher, which writes a small GLB; GLTFKit reads it into an SCNScene">
+      <div class="node"><b>model.glb</b><span>PNG textures, raw geometry</span></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node tool"><b>smasher</b><span>Rust · CLI</span></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node"><b>model.glb</b><span>KTX2 + Draco or meshopt</span></div>
+      <span class="arrow" aria-hidden="true">→</span>
+      <div class="node tool"><b>GLTFKit</b><span>SCNScene on iOS and macOS</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="sec" id="install" aria-labelledby="inst-h">
+  <div class="wrap">
+    <div class="sec-head"><span class="label">Install</span><h2 id="inst-h">Add it with Swift Package Manager.</h2><p>In Xcode, go to <b>File › Add Package Dependencies…</b>, or add it to <code>Package.swift</code>:</p></div>
+    <div class="install">
+      <div class="code">
+        <div class="tabs"><button type="button" aria-selected="true" tabindex="-1">Package.swift</button><button type="button" class="copy" id="copy-pkg">copy</button></div>
+<pre id="pkg"><code>dependencies: [
+    .<span class="f">package</span>(url: <span class="s">"https://github.com/joydle/GLTFKit.git"</span>, from: <span class="s">"1.0.0"</span>),
+],
+targets: [
+    .<span class="f">target</span>(name: <span class="s">"MyApp"</span>, dependencies: [
+        .<span class="f">product</span>(name: <span class="s">"GLTFKit"</span>, package: <span class="s">"GLTFKit"</span>),     <span class="c">// GLB → SCNScene</span>
+        .<span class="f">product</span>(name: <span class="s">"GLTFViewer"</span>, package: <span class="s">"GLTFKit"</span>),  <span class="c">// SwiftUI viewer + snapshots</span>
+    ]),
+]</code></pre>
+      </div>
+      <div class="code-aside">
+        <ul class="req">
+          <li>iOS<span>26 or later</span></li>
+          <li>macOS<span>26 or later</span></li>
+          <li>Xcode<span>26 or later</span></li>
+          <li>Swift<span>6.2</span></li>
+          <li>License<span>MIT</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>GLTFKit by <a href="https://github.com/joydle">joydle</a>. MIT. Built on <a href="https://github.com/google/draco">Draco</a>, <a href="https://github.com/zeux/meshoptimizer">meshoptimizer</a> and <a href="https://github.com/BinomialLLC/basis_universal">Basis Universal</a>.</span>
+    <span><a href="https://github.com/joydle/GLTFKit">Source</a> · <a href="https://github.com/joydle/GLTFKit/releases">Releases</a> · <a href="https://github.com/joydle/GLTFKit/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://joydle.github.io/smasher/">smasher</a></span>
+  </div>
+</footer>
+
+<script>
+// Stage switch, code tabs, copy buttons: no dependencies.
+(function(){
+  const root = document.documentElement, mq = matchMedia('(prefers-color-scheme: light)');
+  const current = () => root.getAttribute('data-stage') || (mq.matches ? 'light' : 'dark');
+  const paint = () => { for (const b of document.querySelectorAll('.switch button')) b.setAttribute('aria-pressed', b.dataset.stage === current()); document.dispatchEvent(new Event('stagechange')); };
+  document.querySelector('.switch').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; root.setAttribute('data-stage', b.dataset.stage); try { localStorage.setItem('gltfkit.stage', b.dataset.stage); } catch (_) {} paint(); });
+  mq.addEventListener('change', paint); paint();
+
+  const tabs = [...document.querySelectorAll('[role=tab]')];
+  for (const t of tabs) t.addEventListener('click', () => { for (const o of tabs) { o.setAttribute('aria-selected', o === t); document.getElementById(o.getAttribute('aria-controls')).hidden = o !== t; } });
+  const copy = (btn, text) => navigator.clipboard.writeText(text).then(() => { btn.textContent = 'copied'; setTimeout(() => btn.textContent = 'copy', 1400); });
+  document.getElementById('copy-ex').addEventListener('click', e => copy(e.target, document.querySelector('pre[role=tabpanel]:not([hidden])').innerText));
+  document.getElementById('copy-pkg').addEventListener('click', e => copy(e.target, document.getElementById('pkg').innerText));
+})();
+</script>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const LIBS = 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/';
+// The README's sample files, byte for byte (Tests/GLTFKitTests/Fixtures).
+const FILES = [
+  { g: 'Materials', id: 'shapes', name: 'Uncompressed', comp: 'Uncompressed', ext: [], kind: 'shapes', c: '--c-none' },
+  { g: 'Materials', id: 'shapes.draco', name: 'Draco', comp: 'Draco', ext: ['KHR_draco_mesh_compression'], kind: 'shapes', c: '--c-draco', base: 'shapes' },
+  { g: 'Materials', id: 'shapes.meshopt', name: 'meshopt', comp: 'meshopt', ext: ['EXT_meshopt_compression', 'KHR_mesh_quantization'], kind: 'shapes', c: '--c-meshopt', base: 'shapes' },
+  { g: 'Materials', id: 'shapes.webp', name: 'WebP textures', comp: 'WebP', ext: ['EXT_texture_webp'], kind: 'shapes', c: '--c-webp', base: 'shapes' },
+  { g: 'Materials', id: 'shapes.ktx2', name: 'KTX2 + Draco', comp: 'KTX2 + Draco', ext: ['KHR_texture_basisu', 'KHR_draco_mesh_compression'], kind: 'shapes', c: '--c-ktx2', base: 'shapes' },
+  { g: 'Skinned & animated', id: 'rig', name: 'Uncompressed', comp: 'Uncompressed', ext: [], kind: 'rig', c: '--c-none' },
+  { g: 'Skinned & animated', id: 'rig.draco', name: 'Draco', comp: 'Draco', ext: ['KHR_draco_mesh_compression'], kind: 'rig', c: '--c-draco', base: 'rig' },
+  { g: 'Skinned & animated', id: 'rig.meshopt', name: 'meshopt, quantized', comp: 'meshopt', ext: ['EXT_meshopt_compression', 'KHR_mesh_quantization'], kind: 'rig', c: '--c-quant', base: 'rig' },
+];
+// Sizes known up front so the list reads like the app's before anything loads.
+const SIZE = { 'shapes': 152568, 'shapes.draco': 27516, 'shapes.meshopt': 32756, 'shapes.webp': 148164, 'shapes.ktx2': 30768, 'rig': 58664, 'rig.draco': 9804, 'rig.meshopt': 15736 };
+const kb = b => Math.round(b / 1000) + ' KB';
+const saving = f => f.base ? Math.floor(100 - SIZE[f.id] / SIZE[f.base] * 100) : null;
+const thumbHTML = f => (f.kind === 'shapes' ? '<span class="cube"></span><span class="ring"></span><span class="ball"></span>' : '<span class="tent"></span>') + `<i style="background:var(${f.c})"></i>`;
+
+const list = document.getElementById('files');
+let group = '';
+for (const f of FILES) {
+  if (f.g !== group) { group = f.g; list.insertAdjacentHTML('beforeend', `<h3 class="label">${group}</h3>`); }
+  const s = saving(f);
+  list.insertAdjacentHTML('beforeend', `<button type="button" class="file" data-id="${f.id}" aria-pressed="false"><span class="thumb">${thumbHTML(f)}</span><span><span class="n">${f.name}</span><span class="s">${kb(SIZE[f.id])}${s !== null ? ` · <em>${s}% smaller</em>` : ''}</span></span></button>`);
+}
+
+const view = document.getElementById('view'), bar = document.getElementById('v-bar'), msg = document.getElementById('v-msg');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1;
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(3, 6, 4); scene.add(key);
+// ModelStage.fieldOfView is 45.
+const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.01, 200);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.autoRotate = true; controls.autoRotateSpeed = 0.6;
+controls.screenSpacePanning = true; controls.zoomSpeed = 0.8;
+
+const draco = new DRACOLoader().setDecoderPath(LIBS + 'draco/gltf/');
+const ktx2 = new KTX2Loader().setTranscoderPath(LIBS + 'basis/').detectSupport(renderer);
+const loader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
+
+// The floor: grid lines at the model's base, fading out like the viewer's.
+const floorMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false,
+  uniforms: { line: { value: new THREE.Color() }, cell: { value: 1 }, reach: { value: 10 } },
+  vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }',
+  fragmentShader: `uniform vec3 line; uniform float cell, reach; varying vec3 w;
+    void main(){ vec2 c = w.xz / cell; vec2 g = abs(fract(c - .5) - .5) / fwidth(c);
+      float l = 1. - min(min(g.x, g.y), 1.); float fade = 1. - smoothstep(reach * .25, reach, length(w.xz));
+      gl_FragColor = vec4(line, l * fade); }`,
+});
+floorMat.extensions = { derivatives: true };
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), floorMat);
+floor.rotation.x = -Math.PI / 2; scene.add(floor);
+function paintStage() {
+  const cs = getComputedStyle(document.documentElement);
+  floorMat.uniforms.line.value.set(cs.getPropertyValue('--grid').trim());
+  const light = cs.getPropertyValue('--bg').trim() !== '#0e0f11';
+  scene.environmentIntensity = light ? 0.95 : 0.8;
+}
+document.addEventListener('stagechange', paintStage); paintStage();
+
+const cache = {}, mixers = new Set(), clock = new THREE.Clock();
+let current = null, currentFile = null, token = 0, home = null, flight = null, framedKind = null, radius = 1;
+const ease = t => 1 - Math.pow(1 - t, 3);
+function fly(to, glide) {
+  if (!glide) { camera.position.copy(to.position); controls.target.copy(to.target); flight = null; return; }
+  flight = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), to };
+}
+
+async function fetchSized(u, onProgress) {
+  const r = await fetch(u); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const total = +r.headers.get('content-length') || 0, reader = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; parts.push(value); got += value.length; if (total) onProgress(got / total); }
+  const buf = new Uint8Array(got); let o = 0; for (const p of parts) { buf.set(p, o); o += p.length; }
+  return buf.buffer;
+}
+
+function census(root) {
+  let verts = 0, tris = 0, skinned = false; const mats = new Set(), tex = new Set();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    if (o.isSkinnedMesh) skinned = true;
+    const g = o.geometry; verts += g.attributes.position.count;
+    tris += (g.index ? g.index.count : g.attributes.position.count) / 3;
+    for (const m of [].concat(o.material)) { mats.add(m); for (const k in m) { const t = m[k]; if (t && t.isTexture) tex.add(t); } }
+  });
+  const kinds = [...tex].map(t => t.isCompressedTexture ? 'KTX2' : (t.userData.mimeType || 'image').replace('image/', '').toUpperCase());
+  return { verts, tris: Math.round(tris), mats: mats.size, tex: tex.size, kinds: [...new Set(kinds)], skinned };
+}
+
+const $ = id => document.getElementById(id), fmtN = n => n.toLocaleString('en-US');
+async function show(id) {
+  const f = FILES.find(x => x.id === id), my = ++token;
+  currentFile = f;
+  for (const b of list.querySelectorAll('.file')) b.setAttribute('aria-pressed', b.dataset.id === id);
+  $('w-name').textContent = $('i-name').textContent = f.name;
+  $('w-file').textContent = $('i-file').textContent = f.id + '.glb';
+  $('i-thumb').innerHTML = thumbHTML(f);
+  const s = saving(f);
+  $('i-size').innerHTML = kb(SIZE[f.id]) + (s !== null ? ` <em>−${s}%</em>` : '');
+  $('i-comp').textContent = f.comp;
+  $('i-ext').innerHTML = f.ext.length ? f.ext.map(e => `<code>${e}</code>`).join('') : '<span class="none">no extensions</span>';
+  msg.textContent = 'loading ' + f.id + '.glb…'; bar.style.width = '0';
+  try {
+    let entry = cache[id];
+    if (!entry) {
+      const t0 = performance.now();
+      const buf = await fetchSized(`models/${id}.glb`, p => { if (my === token) bar.style.width = (p * 100).toFixed(0) + '%'; });
+      const gltf = await loader.parseAsync(buf, '');
+      entry = cache[id] = { root: gltf.scene, clips: gltf.animations, ms: performance.now() - t0, info: census(gltf.scene) };
+      if (gltf.animations.length) { entry.mixer = new THREE.AnimationMixer(gltf.scene); entry.mixer.clipAction(gltf.animations[0]).play(); }
+    }
+    if (my !== token) return;
+    if (current) { scene.remove(current.root); if (current.mixer) mixers.delete(current.mixer); }
+    current = entry; scene.add(entry.root); if (entry.mixer) mixers.add(entry.mixer);
+    entry.root.updateMatrixWorld(true);
+    // Frame where it is drawn: through the skin, like SceneBounds.
+    const box = new THREE.Box3().setFromObject(entry.root, true), c = box.getCenter(new THREE.Vector3());
+    radius = box.getSize(new THREE.Vector3()).length() / 2;
+    floor.position.set(c.x, box.min.y - radius * 0.002, c.z); floor.scale.setScalar(radius * 24);
+    floorMat.uniforms.cell.value = Math.pow(10, Math.round(Math.log10(radius))) * (radius / Math.pow(10, Math.round(Math.log10(radius))) > 3 ? 1 : 0.5);
+    floorMat.uniforms.reach.value = radius * 9;
+    // Fit the sphere in whichever field of view is narrower: a phone's stage is tall.
+    const halfV = THREE.MathUtils.degToRad(camera.fov / 2), halfH = Math.atan(Math.tan(halfV) * camera.aspect);
+    const dist = radius / Math.sin(Math.min(halfV, halfH)) * (entry.clips.length ? 1.15 : 1.05);
+    home = { target: c.clone(), position: c.clone().add(new THREE.Vector3(0.35, 0.42, 1).normalize().multiplyScalar(dist)) };
+    controls.minDistance = radius * 0.8; controls.maxDistance = radius * 8;
+    camera.near = radius / 100; camera.far = radius * 100; camera.updateProjectionMatrix();
+    // Switching between files of one scene keeps your angle, so you can compare them.
+    if (framedKind !== f.kind) { fly(home, framedKind !== null); framedKind = f.kind; }
+    const i = entry.info;
+    $('i-time').textContent = Math.round(entry.ms) + ' ms';
+    $('i-verts').textContent = fmtN(i.verts); $('i-tris').textContent = fmtN(i.tris);
+    $('i-mats').textContent = i.mats; $('i-tex').textContent = i.tex ? i.tex + ' · ' + i.kinds.join(', ') : 'none';
+    $('i-skin').textContent = i.skinned ? 'Yes' : 'No';
+    $('i-anim').textContent = entry.clips.length ? entry.clips.length + (entry.clips.length > 1 ? ' clips' : ' clip') + ' · ' + entry.clips[0].duration.toFixed(1) + ' s' : 'None';
+    msg.textContent = f.id + '.glb · ' + kb(SIZE[f.id]) + ' · ' + Math.round(entry.ms) + ' ms';
+    bar.style.width = '0';
+  } catch (e) { if (my === token) msg.textContent = 'could not load ' + f.id + '.glb: ' + e.message; }
+}
+list.addEventListener('click', e => { const b = e.target.closest('.file'); if (b) show(b.dataset.id); });
+
+// The axis gizmo: the viewer's, X red, Y green, Z blue; click one to look along it.
+const giz = $('gizmo'), AX = [['X', 1, 0, 0, 'var(--x)'], ['Y', 0, 1, 0, 'var(--y)'], ['Z', 0, 0, 1, 'var(--z)']];
+const inv = new THREE.Quaternion(), v = new THREE.Vector3();
+function drawGizmo() {
+  inv.copy(camera.quaternion).invert();
+  const items = [];
+  for (const [n, x, y, z, col] of AX) for (const sgn of [1, -1]) {
+    v.set(x * sgn, y * sgn, z * sgn).applyQuaternion(inv);
+    items.push({ n, sgn, col, x: v.x * 27, y: -v.y * 27, d: v.z, dir: [x * sgn, y * sgn, z * sgn] });
+  }
+  items.sort((a, b) => a.d - b.d);
+  giz.innerHTML = items.map(it => (it.sgn > 0 ? `<line x1="0" y1="0" x2="${it.x.toFixed(1)}" y2="${it.y.toFixed(1)}" stroke="${it.col}" stroke-width="1.6"/>` : '') +
+    `<g class="ax" data-dir="${it.dir}">${it.sgn > 0
+      ? `<circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="7.5" fill="${it.col}"/><text x="${it.x.toFixed(1)}" y="${(it.y + 3.2).toFixed(1)}" text-anchor="middle">${it.n}</text>`
+      : `<circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="5" fill="none" stroke="${it.col}" stroke-width="1.5"/>`}</g>`).join('');
+}
+giz.addEventListener('click', e => {
+  const g = e.target.closest('.ax'); if (!g || !home) return;
+  const d = g.dataset.dir.split(',').map(Number), dir = new THREE.Vector3(...d);
+  if (Math.abs(dir.y) > 0.9) dir.z = 0.001; // keep OrbitControls off the pole
+  controls.autoRotate = false;
+  fly({ target: controls.target.clone(), position: controls.target.clone().add(dir.normalize().multiplyScalar(camera.position.distanceTo(controls.target))) }, true);
+});
+
+function resize() { const w = view.clientWidth, h = view.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+new ResizeObserver(resize).observe(view); resize();
+let visible = false;
+new IntersectionObserver(([e]) => { visible = e.isIntersecting; if (visible && token === 0) show('shapes.draco'); }, { rootMargin: '200px' }).observe(view);
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (!visible) return;
+  for (const m of mixers) m.update(dt);
+  if (flight) {
+    const k = ease(Math.min(1, (performance.now() - flight.t0) / 650));
+    camera.position.lerpVectors(flight.p0, flight.to.position, k);
+    controls.target.lerpVectors(flight.q0, flight.to.target, k);
+    if (k === 1) flight = null;
+  }
+  controls.update(); renderer.render(scene, camera); drawGizmo();
+});
+const reset = () => { if (home) fly(home, true); };
+$('v-reset').addEventListener('click', reset);
+renderer.domElement.addEventListener('dblclick', reset);
+addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === '0' && view.matches(':hover')) { e.preventDefault(); reset(); } });
+controls.addEventListener('start', () => { flight = null; controls.autoRotate = false; });
+</script>
+</body>
+</html>

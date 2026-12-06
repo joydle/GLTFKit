@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <!-- GLTFKit: packed, compressed bytes unfolding into a lit 3D model. Small and tidy in,
+       a whole object out: the other half of smasher. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1b1e23"/>
+      <stop offset="1" stop-color="#101215"/>
+    </linearGradient>
+    <clipPath id="tile"><rect width="128" height="128" rx="28"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="128" height="128" fill="url(#bg)"/>
+
+    <!-- packed: the compressed file -->
+    <g>
+      <rect x="14" y="48" width="6" height="6" rx="1" fill="#e2a6b3"/>
+      <rect x="22" y="48" width="6" height="6" rx="1" fill="#a8c3de"/>
+      <rect x="14" y="56" width="6" height="6" rx="1" fill="#e0cf93"/>
+      <rect x="22" y="56" width="6" height="6" rx="1" fill="#b8afd8"/>
+      <rect x="14" y="64" width="6" height="6" rx="1" fill="#a3cbb8"/>
+      <rect x="22" y="64" width="6" height="6" rx="1" fill="#e2a6b3"/>
+      <rect x="14" y="72" width="6" height="6" rx="1" fill="#a8c3de"/>
+      <rect x="22" y="72" width="6" height="6" rx="1" fill="#e0cf93"/>
+    </g>
+
+    <!-- unpacking: pieces growing as they fly -->
+    <rect x="34" y="52" width="8" height="8" rx="1.5" fill="#b8afd8" transform="rotate(10 38 56)"/>
+    <rect x="35" y="68" width="9" height="9" rx="1.5" fill="#a3cbb8" transform="rotate(-12 39.5 72.5)"/>
+    <rect x="47" y="40" width="11" height="11" rx="2" fill="#e0cf93" transform="rotate(-16 52.5 45.5)"/>
+    <rect x="48" y="78" width="12" height="12" rx="2" fill="#e2a6b3" transform="rotate(14 54 84)"/>
+
+    <!-- the model: a lit cube on its shadow -->
+    <ellipse cx="88" cy="99" rx="22" ry="4.5" fill="#000" opacity="0.35"/>
+    <path d="M88 36 L112 50 L88 64 L64 50 Z" fill="#d2e0ed"/>
+    <path d="M64 50 L88 64 L88 94 L64 80 Z" fill="#a8c3de"/>
+    <path d="M112 50 L88 64 L88 94 L112 80 Z" fill="#6f8fae"/>
+  </g>
+</svg>
